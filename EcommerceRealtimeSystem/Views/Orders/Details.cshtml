@@ -1,0 +1,167 @@
+﻿@model EcommerceRealtimeSystem.Models.Order
+@{
+    ViewData["Title"] = "Order Details";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1><i class="bi bi-receipt"></i> Order Details</h1>
+        <a href="@Url.Action("Index")" class="btn btn-secondary">
+            <i class="bi bi-arrow-left"></i> Back to List
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5><i class="bi bi-info-circle"></i> Order #@Model.OrderId</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <h6 class="text-muted">Customer Information</h6>
+                            <p><strong>Customer ID:</strong> @Model.CustomerId</p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="text-muted">Order Status</h6>
+                            <p>
+                                @if (Model.Status == "Processed")
+                                {
+                                    <span class="badge bg-success fs-6">@Model.Status</span>
+                                }
+                                else if (Model.Status == "Pending")
+                                {
+                                    <span class="badge bg-warning fs-6">@Model.Status</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary fs-6">@Model.Status</span>
+                                }
+                            </p>
+                        </div>
+                    </div>
+
+                    <hr />
+
+                    <div class="row mb-3">
+                        <div class="col-md-12">
+                            <h6 class="text-muted">Product Information</h6>
+                            <table class="table table-borderless">
+                                <tr>
+                                    <td><strong>Product ID:</strong></td>
+                                    <td>@Model.ProductId</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Product Name:</strong></td>
+                                    <td>@Model.ProductName</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Quantity:</strong></td>
+                                    <td>@Model.Quantity</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Unit Price:</strong></td>
+                                    <td>@Model.Price.ToString("C2")</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Total Amount:</strong></td>
+                                    <td><h4 class="text-success">@Model.TotalAmount.ToString("C2")</h4></td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <hr />
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6 class="text-muted">Order Date</h6>
+                            <p><i class="bi bi-calendar-event"></i> @Model.OrderDate.ToString("MMMM dd, yyyy")</p>
+                            <p><i class="bi bi-clock"></i> @Model.OrderDate.ToString("HH:mm:ss")</p>
+                        </div>
+                        <div class="col-md-6">
+                            @if (Model.ProcessedDate.HasValue)
+                            {
+                                <h6 class="text-muted">Processed Date</h6>
+                                <p><i class="bi bi-calendar-check"></i> @Model.ProcessedDate.Value.ToString("MMMM dd, yyyy")</p>
+                                <p><i class="bi bi-clock"></i> @Model.ProcessedDate.Value.ToString("HH:mm:ss")</p>
+                            }
+                            else
+                            {
+                                <h6 class="text-muted">Processed Date</h6>
+                                <p class="text-warning">Not yet processed</p>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h6><i class="bi bi-info-square"></i> Order Summary</h6>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled">
+                        <li class="mb-2">
+                            <i class="bi bi-hash text-primary"></i>
+                            <strong>Order ID:</strong> #@Model.OrderId
+                        </li>
+                        <li class="mb-2">
+                            <i class="bi bi-person text-success"></i>
+                            <strong>Customer:</strong> #@Model.CustomerId
+                        </li>
+                        <li class="mb-2">
+                            <i class="bi bi-box text-info"></i>
+                            <strong>Items:</strong> @Model.Quantity
+                        </li>
+                        <li class="mb-2">
+                            <i class="bi bi-currency-dollar text-warning"></i>
+                            <strong>Total:</strong> @Model.TotalAmount.ToString("C2")
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h6><i class="bi bi-clock-history"></i> Timeline</h6>
+                </div>
+                <div class="card-body">
+                    <div class="timeline">
+                        <div class="timeline-item">
+                            <i class="bi bi-circle-fill text-primary"></i>
+                            <p class="mb-0"><strong>Order Created</strong></p>
+                            <small class="text-muted">@Model.OrderDate.ToString("MM/dd/yyyy HH:mm:ss")</small>
+                        </div>
+                        @if (Model.ProcessedDate.HasValue)
+                        {
+                            <div class="timeline-item mt-3">
+                                <i class="bi bi-circle-fill text-success"></i>
+                                <p class="mb-0"><strong>Order Processed</strong></p>
+                                <small class="text-muted">@Model.ProcessedDate.Value.ToString("MM/dd/yyyy HH:mm:ss")</small>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <style>
+        .timeline-item {
+            position: relative;
+            padding-left: 25px;
+        }
+        .timeline-item i {
+            position: absolute;
+            left: 0;
+            top: 3px;
+            font-size: 12px;
+        }
+    </style>
+}

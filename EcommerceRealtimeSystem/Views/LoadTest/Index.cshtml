@@ -1,0 +1,332 @@
+﻿@model EcommerceRealtimeSystem.Models.LoadTestRequest
+@{
+    ViewData["Title"] = "Load Testing";
+}
+
+<div class="container-fluid mt-4">
+    <h1 class="mb-4">
+        <i class="bi bi-lightning-charge-fill"></i> Load Testing Dashboard
+    </h1>
+
+    <div class="row">
+        <!-- Configuration Panel -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header bg-warning text-dark">
+                    <h5><i class="bi bi-gear-fill"></i> Test Configuration</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="numberOfOrders" class="form-label">Number of Orders</label>
+                        <input type="number" class="form-control" id="numberOfOrders" value="100" min="1" max="10000">
+                        <small class="text-muted">How many orders to generate (1-10,000)</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="batchSize" class="form-label">Batch Size</label>
+                        <input type="number" class="form-control" id="batchSize" value="10" min="1" max="100">
+                        <small class="text-muted">Orders per batch (1-100)</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="delayMs" class="form-label">Delay Between Batches (ms)</label>
+                        <input type="number" class="form-control" id="delayMs" value="100" min="0" max="5000">
+                        <small class="text-muted">Milliseconds between batches (0-5000)</small>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button id="startTestBtn" class="btn btn-warning btn-lg">
+                            <i class="bi bi-play-fill"></i> Start Load Test
+                        </button>
+                        <button id="stopTestBtn" class="btn btn-danger" disabled>
+                            <i class="bi bi-stop-fill"></i> Stop Test
+                        </button>
+                    </div>
+
+                    <hr />
+
+                    <div class="mb-3">
+                        <h6>Quick Presets:</h6>
+                        <div class="btn-group-vertical w-100">
+                            <button class="btn btn-sm btn-outline-primary" onclick="loadPreset('light')">
+                                Light Load (50 orders)
+                            </button>
+                            <button class="btn btn-sm btn-outline-warning" onclick="loadPreset('medium')">
+                                Medium Load (500 orders)
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="loadPreset('heavy')">
+                                Heavy Load (2000 orders)
+                            </button>
+                            <button class="btn btn-sm btn-outline-dark" onclick="loadPreset('extreme')">
+                                Extreme Load (5000 orders)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Status -->
+            <div class="card mt-3">
+                <div class="card-header bg-info text-white">
+                    <h6><i class="bi bi-info-circle"></i> System Status</h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-2">
+                        <strong>Total Orders in DB:</strong>
+                        <span id="totalOrders" class="badge bg-primary">Loading...</span>
+                    </div>
+                    <div class="mb-2">
+                        <strong>Queue Length:</strong>
+                        <span id="queueLength" class="badge bg-warning">Loading...</span>
+                    </div>
+                    <div class="mb-2">
+                        <strong>Last Updated:</strong>
+                        <span id="lastUpdated" class="text-muted">-</span>
+                    </div>
+                    <button id="refreshStatusBtn" class="btn btn-sm btn-outline-info w-100 mt-2">
+                        <i class="bi bi-arrow-clockwise"></i> Refresh Status
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Panel -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5><i class="bi bi-graph-up"></i> Test Results</h5>
+                </div>
+                <div class="card-body">
+                    <div id="resultsContainer">
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i>
+                            Configure your test parameters and click "Start Load Test" to begin.
+                        </div>
+                    </div>
+
+                    <div id="progressContainer" style="display: none;">
+                        <h6>Test in Progress...</h6>
+                        <div class="progress mb-3" style="height: 30px;">
+                            <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated"
+                                 role="progressbar" style="width: 0%">
+                                0%
+                            </div>
+                        </div>
+                        <div id="progressText" class="text-center">
+                            Initializing...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Test History -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h6><i class="bi bi-clock-history"></i> Test History</h6>
+                </div>
+                <div class="card-body">
+                    <div id="testHistory">
+                        <p class="text-muted">No tests run yet</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Performance Tips -->
+            <div class="card mt-3">
+                <div class="card-header bg-success text-white">
+                    <h6><i class="bi bi-lightbulb"></i> Performance Tips</h6>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li><strong>Batch Size:</strong> Larger batches = faster but more load spikes</li>
+                        <li><strong>Delay:</strong> Increase delay to simulate more realistic traffic patterns</li>
+                        <li><strong>Basic Tier:</strong> Remember, autoscaling is not available. Monitor manually!</li>
+                        <li><strong>Queue:</strong> Azure Storage Queue helps buffer traffic spikes</li>
+                        <li><strong>Functions:</strong> Process queue messages asynchronously</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        let testHistory = [];
+        let isTestRunning = false;
+
+        // Load presets
+        function loadPreset(type) {
+            switch(type) {
+                case 'light':
+                    document.getElementById('numberOfOrders').value = 50;
+                    document.getElementById('batchSize').value = 5;
+                    document.getElementById('delayMs').value = 200;
+                    break;
+                case 'medium':
+                    document.getElementById('numberOfOrders').value = 500;
+                    document.getElementById('batchSize').value = 20;
+                    document.getElementById('delayMs').value = 100;
+                    break;
+                case 'heavy':
+                    document.getElementById('numberOfOrders').value = 2000;
+                    document.getElementById('batchSize').value = 50;
+                    document.getElementById('delayMs').value = 50;
+                    break;
+                case 'extreme':
+                    document.getElementById('numberOfOrders').value = 5000;
+                    document.getElementById('batchSize').value = 100;
+                    document.getElementById('delayMs').value = 10;
+                    break;
+            }
+        }
+
+        // Start load test
+        document.getElementById('startTestBtn').addEventListener('click', async function() {
+            if (isTestRunning) return;
+
+            isTestRunning = true;
+            const btn = this;
+            const stopBtn = document.getElementById('stopTestBtn');
+
+            btn.disabled = true;
+            stopBtn.disabled = false;
+
+            const request = {
+                numberOfOrders: parseInt(document.getElementById('numberOfOrders').value),
+                batchSize: parseInt(document.getElementById('batchSize').value),
+                delayBetweenBatchesMs: parseInt(document.getElementById('delayMs').value)
+            };
+
+            // Show progress
+            document.getElementById('progressContainer').style.display = 'block';
+            document.getElementById('resultsContainer').innerHTML = '<div class="alert alert-warning">Test running...</div>';
+
+            try {
+                const response = await fetch('@Url.Action("Run", "LoadTest")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(request)
+                });
+
+                const result = await response.json();
+                displayResults(result);
+                addToHistory(result);
+
+            } catch (error) {
+                document.getElementById('resultsContainer').innerHTML =
+                    `<div class="alert alert-danger">Error: ${error.message}</div>`;
+            } finally {
+                isTestRunning = false;
+                btn.disabled = false;
+                stopBtn.disabled = true;
+                document.getElementById('progressContainer').style.display = 'none';
+                refreshStatus();
+            }
+        });
+
+        function displayResults(result) {
+            const container = document.getElementById('resultsContainer');
+
+            if (result.success) {
+                container.innerHTML = `
+                    <div class="alert alert-success">
+                        <h5><i class="bi bi-check-circle"></i> Load Test Completed Successfully!</h5>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6>Orders Generated</h6>
+                                    <h2 class="text-primary">${result.totalOrdersGenerated}</h2>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6>Duration</h6>
+                                    <h2 class="text-info">${result.durationSeconds.toFixed(2)}s</h2>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6>Orders/Second</h6>
+                                    <h2 class="text-success">${result.ordersPerSecond.toFixed(2)}</h2>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6>Failed Orders</h6>
+                                    <h2 class="${result.failedOrders > 0 ? 'text-danger' : 'text-success'}">
+                                        ${result.failedOrders}
+                                    </h2>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="alert alert-info">
+                        <strong>Summary:</strong> ${result.message}
+                    </div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div class="alert alert-danger">
+                        <h5><i class="bi bi-x-circle"></i> Load Test Failed</h5>
+                        <p>${result.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        function addToHistory(result) {
+            testHistory.unshift(result);
+            if (testHistory.length > 5) testHistory.pop();
+
+            const historyContainer = document.getElementById('testHistory');
+            historyContainer.innerHTML = testHistory.map((test, index) => `
+                <div class="card mb-2">
+                    <div class="card-body p-2">
+                        <div class="d-flex justify-content-between">
+                            <span><strong>Test ${index + 1}:</strong> ${test.totalOrdersGenerated} orders</span>
+                            <span class="text-muted">${test.durationSeconds.toFixed(2)}s</span>
+                        </div>
+                        <small class="text-muted">${new Date(test.startTime).toLocaleTimeString()}</small>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Refresh status
+        async function refreshStatus() {
+            try {
+                const response = await fetch('@Url.Action("Status", "LoadTest")');
+                const data = await response.json();
+
+                if (data.success) {
+                    document.getElementById('totalOrders').textContent = data.totalOrders;
+                    document.getElementById('queueLength').textContent = data.queueLength;
+                    document.getElementById('lastUpdated').textContent =
+                        new Date(data.timestamp).toLocaleTimeString();
+                }
+            } catch (error) {
+                console.error('Error refreshing status:', error);
+            }
+        }
+
+        document.getElementById('refreshStatusBtn').addEventListener('click', refreshStatus);
+
+        // Auto-refresh status every 5 seconds
+        setInterval(refreshStatus, 5000);
+
+        // Initial status load
+        refreshStatus();
+    </script>
+}

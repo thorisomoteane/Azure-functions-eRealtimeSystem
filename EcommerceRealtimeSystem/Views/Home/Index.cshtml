@@ -1,0 +1,209 @@
+﻿@model EcommerceRealtimeSystem.Models.DashboardMetrics
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="container-fluid mt-4">
+    <h1 class="mb-4">
+        <i class="bi bi-speedometer2"></i> Real-Time Processing Dashboard
+    </h1>
+
+    @if (ViewBag.Error != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill"></i> @ViewBag.Error
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Key Metrics Row -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-white bg-primary">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="bi bi-cart-check"></i> Today's Orders
+                    </h5>
+                    <h2 class="display-4">@Model.TotalOrdersToday</h2>
+                    <p class="card-text">Last hour: @Model.OrdersLastHour</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-success">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="bi bi-currency-dollar"></i> Today's Revenue
+                    </h5>
+                    <h2 class="display-4">@Model.TotalRevenueToday.ToString("C0")</h2>
+                    <p class="card-text">Avg: @Model.AverageOrderValue.ToString("C2")</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-warning">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="bi bi-hourglass-split"></i> Pending Orders
+                    </h5>
+                    <h2 class="display-4">@Model.PendingOrders</h2>
+                    <p class="card-text">In queue: @ViewBag.QueueLength</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-info">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="bi bi-check-circle"></i> Processed Orders
+                    </h5>
+                    <h2 class="display-4">@Model.ProcessedOrders</h2>
+                    <p class="card-text">Completed</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-graph-up"></i> Hourly Order Trends (Last 24 Hours)</h5>
+                </div>
+                <div class="card-body">
+                    @if (Model.HourlyTrends.Any())
+                    {
+                        <canvas id="trendsChart" height="80"></canvas>
+                    }
+                    else
+                    {
+                        <p class="text-muted">No data available for the last 24 hours</p>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-star-fill"></i> Top Products Today</h5>
+                </div>
+                <div class="card-body">
+                    @if (Model.TopProducts.Any())
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var product in Model.TopProducts)
+                            {
+                                <div class="list-group-item">
+                                    <div class="d-flex w-100 justify-content-between">
+                                        <h6 class="mb-1">@product.ProductName</h6>
+                                        <small class="text-success">@product.TotalRevenue.ToString("C0")</small>
+                                    </div>
+                                    <small class="text-muted">
+                                        @product.TotalQuantity units · @product.OrderCount orders
+                                    </small>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted">No orders today</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-lightning-fill"></i> Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="btn-group" role="group">
+                        <a href="@Url.Action("Create", "Orders")" class="btn btn-primary">
+                            <i class="bi bi-plus-circle"></i> Create New Order
+                        </a>
+                        <a href="@Url.Action("Index", "Orders")" class="btn btn-secondary">
+                            <i class="bi bi-list-ul"></i> View All Orders
+                        </a>
+                        <a href="@Url.Action("Index", "LoadTest")" class="btn btn-warning">
+                            <i class="bi bi-lightning"></i> Load Testing
+                        </a>
+                    </div>
+                    <button id="quickOrderBtn" class="btn btn-success ms-2">
+                        <i class="bi bi-cart-plus"></i> Create Quick Order
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Hourly trends chart
+        @if (Model.HourlyTrends.Any())
+        {
+                <text>
+                const trendsCtx = document.getElementById('trendsChart').getContext('2d');
+                const trendsChart = new Chart(trendsCtx, {
+                    type: 'line',
+                    data: {
+                        labels: @Html.Raw(Json.Serialize(Model.HourlyTrends.Select(t => t.Hour))),
+                        datasets: [{
+                            label: 'Orders',
+                            data: @Html.Raw(Json.Serialize(Model.HourlyTrends.Select(t => t.OrderCount))),
+                            borderColor: 'rgb(75, 192, 192)',
+                            tension: 0.1,
+                            fill: false
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+                </text>
+        }
+
+        // Quick order button
+        document.getElementById('quickOrderBtn').addEventListener('click', function() {
+            const btn = this;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Creating...';
+
+            fetch('@Url.Action("CreateQuick", "Orders")', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Order #' + data.orderId + ' created successfully!');
+                    location.reload();
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            })
+            .catch(error => {
+                alert('Error creating order: ' + error);
+            })
+            .finally(() => {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-cart-plus"></i> Create Quick Order';
+            });
+        });
+    </script>
+}
